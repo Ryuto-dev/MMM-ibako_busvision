@@ -1,67 +1,57 @@
 # MMM-ibako_busvision
 
-A [MagicMirror²](https://magicmirror.builders/) module that reads **bus approach information**
-from Ibaraki Kotsu's [Bus-Vision](https://mc.bus-vision.jp/ibako/view/searchStop.html) and shows
-how many minutes until the next bus.
+日本語 | [English](README.en.md)
+
+茨城交通の [Bus-Vision](https://mc.bus-vision.jp/ibako/view/searchStop.html) から**バス接近情報**を取得して、MagicMirror² に「次のバスが何分後に来るか」を表示するモジュールです。
 
 ![screenshot](docs/screenshot.png)
 
-*Left: `mode: "stop"` (approach information per bus stop) / right: `mode: "route"` (only
-routes 52 and 50 passing Mito Station, merged into one list in time order)*
-
-日本語のドキュメントは [README.ja.md](README.ja.md) を参照してください。
+*左: `mode: "stop"`（バス停ごとの接近情報） / 右: `mode: "route"`（水戸駅を通過する 52・50 系統だけを時刻順に統合表示）*
 
 ---
 
-## Features
+## 特徴
 
-- **Correctly distinguishes "before departure" from "running"** — Bus-Vision reports different
-  content before and after a bus leaves its first stop. The module detects both states and shows
-  the scheduled time plus a "before departure" badge, or the scheduled/predicted time with the
-  delay and the current position.
-- **Route list mode (`mode: "route"`)** — merge several poles into a single time-ordered list,
-  filtered to the routes you care about ("the next 52 and 50 through Mito Station").
-- **Designed not to load the server** — minimum update interval, process-wide request
-  serialisation, exponential backoff, ETag-based conditional GET, and shared results between
-  instances. See [Scraping etiquette](#scraping-etiquette-server-load).
-- **Timezone safe** — Bus-Vision only returns JST wall-clock times; the remaining minutes are
-  still correct when MagicMirror runs in UTC (Docker, for example).
-- **Zero dependencies** — only Node.js 18+ built-ins, so `npm install` is not needed.
-- Japanese and English translation files included.
+- **発車前 / 走行中を正しく区別** — Bus-Vision は始発バス停を発車する前と発車した後で表示内容が変わります。本モジュールは両方の状態を検出し、発車前は「予定時刻 + 発車前」、走行中は「定刻・予測時刻 + 遅延分数 + 現在位置」を表示します。
+- **系統リストモード（`mode: "route"`）** — 「水戸駅をこれから通過する 52 番と 50 番」のように、複数のりばをまたいで特定系統だけを 1 本の時刻順リストにまとめられます。
+- **サーバに負荷をかけない設計** — 更新間隔の下限クランプ、プロセス全体のリクエスト直列化、指数バックオフ、ETag による条件付き GET、複数インスタンス間での取得結果の共有。詳細は[スクレイピングのマナー](#スクレイピングのマナーサーバ負荷対策)を参照。
+- **タイムゾーン安全** — Bus-Vision は JST の壁時計時刻しか返しません。Docker などで UTC 動作している MagicMirror でも正しい残り時間を計算します。
+- **依存パッケージゼロ** — Node.js 18+ の標準機能のみ（`npm install` 不要）。
+- 日本語 / 英語の翻訳ファイル付き。
 
-## About the data source
+## データソースについて
 
-| Item | Detail |
+| 項目 | 内容 |
 | --- | --- |
-| Endpoint | `https://mc.bus-vision.jp/ibako/view/approachSpecifiedStop.html` |
-| Official site | <https://mc.bus-vision.jp/ibako/view/searchStop.html> |
-| Provider | Ibaraki Kotsu Co., Ltd. (茨城交通株式会社) |
-| API key | **Not needed** (public HTML is scraped) |
-| Official API | None (HTML scraping only) |
-| Usage limits | No explicit rate limit is published. **This module enforces at least 30 seconds between requests on its own.** |
+| 取得先 | `https://mc.bus-vision.jp/ibako/view/approachSpecifiedStop.html` |
+| 公式サイト | <https://mc.bus-vision.jp/ibako/view/searchStop.html> |
+| 提供元 | 茨城交通株式会社 |
+| API キー | **不要**（公開 HTML をスクレイピング） |
+| 公式 API | ありません（HTML スクレイピングのみ） |
+| 利用制限 | 明示的なレート制限は公表されていません。**本モジュールは自主的に 30 秒以上の間隔を強制しています。** |
 
-> **Note**
-> This module works by scraping HTML, not through an official API. Ibaraki Kotsu tolerates
-> scraping, but only on the understanding that **it does not put load on the server**. Do not set
-> `updateInterval` too low (the floor is 30 seconds, 60 seconds or more is recommended in
-> practice). If the site's HTML changes, the display may break.
+> **注意**
+> このモジュールは公式 API ではなく HTML スクレイピングで動作します。
+> 茨城交通からスクレイピング自体は容認されていますが、**サーバに負荷をかけないことが前提**です。
+> `updateInterval` を短くしすぎない（下限 30 秒、実用上は 60 秒以上を推奨）でください。
+> サイト側の HTML 構造が変わると表示できなくなる可能性があります。
 
-## Installation
+## インストール
 
 ```bash
 cd ~/MagicMirror/modules
 git clone https://github.com/Ryuto-dev/MMM-ibako_busvision.git
 ```
 
-There are no external packages, so `npm install` is not needed. Restart MagicMirror.
+外部パッケージへの依存はないので `npm install` は不要です。MagicMirror を再起動してください。
 
-## Finding the stop codes (`stopCd` / `poleCd`)
+## バス停コード（`stopCd` / `poleCd`）の調べ方
 
-### Method 1: read them from the Bus-Vision URL
+### 方法 1: Bus-Vision のサイトから URL を読む
 
-1. Search for the stop at <https://mc.bus-vision.jp/ibako/view/searchStop.html>
-2. Open "通過全車両接近表示" (approach of all buses)
-3. Use the parameters from the URL as they are
+1. <https://mc.bus-vision.jp/ibako/view/searchStop.html> でバス停を検索する
+2. 「通過全車両接近表示」を開く
+3. URL のパラメータをそのまま使う
 
 ```
 https://mc.bus-vision.jp/ibako/view/approachSpecifiedStop.html?stopCdSpecified=345&poleCdSpecified=1&lang=0
@@ -69,23 +59,21 @@ https://mc.bus-vision.jp/ibako/view/approachSpecifiedStop.html?stopCdSpecified=3
                                                                           stopCd: 345      poleCd: 1
 ```
 
-`poleCd` is the number of the platform (のりば). The same stop has different codes for each
-direction and platform.
+`poleCd` は「のりば」の番号です。同じバス停でも上り / 下り、のりば違いで別コードになります。
 
-### Method 2: use the bundled search tool
+### 方法 2: 付属の検索ツールを使う
 
 ```bash
 cd ~/MagicMirror/modules/MMM-ibako_busvision
 node tools/find-stop.js 東前団地 --check
 ```
 
-With `--check` the tool also verifies that each platform actually returns approach information,
-and prints the result ready to paste into `config.js`. (It throttles requests to one every
-0.8 seconds.)
+`--check` を付けると各のりばに実際に接近情報が出るかを確認し、`config.js` に貼り付けられる形で出力します。
+（内部で 0.8 秒間隔のリクエスト制限をかけています）
 
-## Configuration
+## 設定
 
-### Minimal configuration
+### 最小構成
 
 ```js
 {
@@ -100,9 +88,11 @@ and prints the result ready to paste into `config.js`. (It throttles requests to
 }
 ```
 
-### Route list mode (`mode: "route"`)
+### 系統リストモード（`mode: "route"`）
 
-List "the next 52 and 50 passing Mito Station (north exit)" in time order:
+「水戸駅（北口）をこれから通過する **52 番と 50 番**」を時刻順にリスト表示する例です。
+水戸駅（北口）では 50 / 52 系統が **のりば 3 と のりば 7 の両方**に現れるため、両方を `stops` に指定します
+（重複する便は自動的に除去され、時刻順に並べ替えられます）。
 
 ```js
 {
@@ -116,108 +106,96 @@ List "the next 52 and 50 passing Mito Station (north exit)" in time order:
       { stopCd: 51, poleCd: 7 }
     ],
     maxEntries: 6,
-    showOriginPole: true,   // show which platform each bus departs from
+    showOriginPole: true,   // どののりばから来る便か表示
     updateInterval: 60
   }
 }
 ```
 
-At Mito Station (north exit) routes 50 and 52 appear on **both platform 3 and platform 7**, so
-both are listed in `stops`. Duplicate departures are removed automatically and everything is
-sorted by time.
+### 設定項目
 
-### Options
+#### 表示モード
 
-#### Display mode
-
-| Option | Type | Default | Description |
+| オプション | 型 | 既定値 | 説明 |
 | --- | --- | --- | --- |
-| `mode` | string | `"stop"` | `"stop"`: one section per bus stop / `"route"`: one list merged across poles and filtered by route |
-| `routes` | array | `[]` | Route numbers shown in `mode: "route"`. Strings and numbers may be mixed (`["52", "50"]`, `[52, 50]`). An empty array means all routes |
-| `filterRoutes` | boolean | `true` | `false` disables filtering by `routes` |
-| `title` | string | `null` | Heading for `mode: "route"`. `null` builds it from the stop names and route numbers |
-| `showOriginPole` | boolean | `false` | In `mode: "route"`, show which stop / platform each bus departs from |
+| `mode` | string | `"stop"` | `"stop"`: バス停ごとにセクション分けして表示 / `"route"`: 複数のりばを統合し系統で絞り込んだ 1 本のリストにする |
+| `routes` | array | `[]` | `mode: "route"` で表示する系統番号。`["52", "50"]` や `[52, 50]` のように文字列 / 数値混在も可。空配列なら全系統 |
+| `filterRoutes` | boolean | `true` | `false` にすると `routes` による絞り込みを行わない |
+| `title` | string | `null` | `mode: "route"` の見出し。`null` ならバス停名と系統番号から自動生成 |
+| `showOriginPole` | boolean | `false` | `mode: "route"` で、便がどのバス停 / のりば発かを行内に表示する |
 
-#### Stops and refresh
+#### バス停と更新
 
-| Option | Type | Default | Description |
+| オプション | 型 | 既定値 | 説明 |
 | --- | --- | --- | --- |
-| `stops` | array | `[]` | Stops to show, `[{ stopCd, poleCd, label }]`. Without `label` the site's name is used |
-| `updateInterval` | number | `60` | Refresh interval in seconds. **Values below 30 are raised to 30** |
-| `maxEntries` | number | `3` | Number of departures shown: per stop in `mode: "stop"`, for the whole list in `mode: "route"` |
-| `maxMinutes` | number | `0` | Hide departures further away than this many minutes (`0` = no limit) |
-| `keepPastMinutes` | number | `1` | How many minutes a departure stays visible after its time |
-| `showBeforeDeparture` | boolean | `true` | Also show buses that have not left their first stop. `false` shows running buses only |
+| `stops` | array | `[]` | 表示するバス停。`[{ stopCd, poleCd, label }]`。`label` 省略時はサイト上の名称を使用 |
+| `updateInterval` | number | `60` | 更新間隔（秒）。**30 秒未満は 30 秒に切り上げられます** |
+| `maxEntries` | number | `3` | 表示する便数。`mode: "stop"` は 1 バス停あたり、`mode: "route"` はリスト全体の件数 |
+| `maxMinutes` | number | `0` | この分数より先の便を表示しない（`0` で無制限） |
+| `keepPastMinutes` | number | `1` | 発車時刻を過ぎた便を何分間残すか |
+| `showBeforeDeparture` | boolean | `true` | 始発を発車していない便も表示するか。`false` なら走行中の便のみ |
 
-#### Display content
+#### 表示内容
 
-| Option | Type | Default | Description |
+| オプション | 型 | 既定値 | 説明 |
 | --- | --- | --- | --- |
-| `timeFormat` | string | `"both"` | `"relative"` (in 12 min) / `"absolute"` (13:54) / `"both"` |
-| `highlightWithinMinutes` | number | `5` | Highlight departures this many minutes away or sooner |
-| `showHeaderPerStop` | boolean | `true` | Heading with the stop name |
-| `showRouteNumber` | boolean | `true` | Route number badge |
-| `showDestination` | boolean | `true` | Destination |
-| `showRouteName` | boolean | `false` | Route name (via). Hidden by default because it is long |
-| `showDelay` | boolean | `true` | Delay / on-time indicator |
-| `showLocation` | boolean | `true` | Current position (running) / first stop (before departure) |
-| `showUpdateTime` | boolean | `true` | Time of the last refresh |
-| `showNotice` | boolean | `false` | Notices from the Bus-Vision site |
-| `showErrors` | boolean | `true` | Show fetch errors on screen |
-| `tickAnimation` | boolean | `true` | Recompute the remaining minutes every second (no server access) |
-| `compact` | boolean | `false` | Drop secondary information to save width (for side columns) |
+| `timeFormat` | string | `"both"` | `"relative"`（あと 12 分） / `"absolute"`（13:54） / `"both"` |
+| `highlightWithinMinutes` | number | `5` | 残り時間がこの分数以下なら強調表示 |
+| `showHeaderPerStop` | boolean | `true` | バス停名の見出し |
+| `showRouteNumber` | boolean | `true` | 系統番号バッジ |
+| `showDestination` | boolean | `true` | 行先 |
+| `showRouteName` | boolean | `false` | 経由（路線名）。長いので既定は非表示 |
+| `showDelay` | boolean | `true` | 遅延 / 定刻の表示 |
+| `showLocation` | boolean | `true` | 現在位置（走行中）/ 始発（発車前） |
+| `showUpdateTime` | boolean | `true` | 最終更新時刻 |
+| `showNotice` | boolean | `false` | Bus-Vision サイトのお知らせ |
+| `showErrors` | boolean | `true` | 取得エラーを画面に表示する |
+| `tickAnimation` | boolean | `true` | 残り時間を 1 秒ごとに再計算（サーバへのアクセスは発生しません） |
+| `compact` | boolean | `false` | 補助情報を省いて幅を詰める（サイドカラム向け） |
 
-## "Before departure" versus "running"
+## 発車前 / 走行中の表示の違い
 
-Bus-Vision reports different information before and after a bus leaves its first stop. The
-module detects this and switches the display.
+Bus-Vision は、バスが始発バス停を発車する前と後で返す情報が変わります。本モジュールはこれを検出して表示を切り替えます。
 
-| | Before departure | Running |
+| | 発車前 | 走行中 |
 | --- | --- | --- |
-| State on the site | `発車前` | `ほぼ定刻` / `約 N 分遅れ` |
-| Time | scheduled time only (`13:54`) | scheduled + predicted (`定刻13:13（予測13:24）`) |
-| Position | "〇〇 をまだ発車していません" | "〇〇（N個前）" |
-| Delay | unknown (not confirmed) | shown in minutes |
-| Shown by the module | muted colours + `発車前` badge | normal colours + delay badge, scheduled time struck through |
+| サイト上の状態 | `発車前` | `ほぼ定刻` / `約 N 分遅れ` |
+| 時刻情報 | 予定時刻のみ（`13:54`） | 定刻 + 予測（`定刻13:13（予測13:24）`） |
+| 位置情報 | 「〇〇 をまだ発車していません」 | 「〇〇（N個前）」 |
+| 遅延 | 不明（未確定） | 分数で表示 |
+| モジュールの表示 | 控えめな色 + `発車前` バッジ | 通常色 + 遅延バッジ、定刻に取り消し線 |
 
-So "in N minutes" for a bus that has not departed is only an estimate from the timetable and the
-real arrival may differ. For running buses the predicted time is used, which is more accurate.
+このため、**発車前の便の「あと N 分」はあくまで時刻表ベースの予定**で、実際の到着は前後します。走行中の便は予測時刻ベースなのでより正確です。
 
-## Scraping etiquette (server load)
+## スクレイピングのマナー（サーバ負荷対策）
 
-So as not to load Ibaraki Kotsu's server, the module implements:
+茨城交通のサーバに負荷をかけないため、以下を実装しています。
 
-1. **Minimum update interval** — an `updateInterval` below 30 seconds is raised to 30 (so a
-   misconfiguration cannot hit the site every second)
-2. **Process-wide request serialisation** — concurrent requests are impossible and at least
-   1.2 seconds are left between any two requests
-3. **Shared results** — several module instances looking at the same `stopCd:poleCd` cause only
-   one fetch
-4. **Conditional GET** — `ETag` / `If-None-Match`; when nothing changed the site answers `304`
-   and no body is transferred
-5. **Exponential backoff** — on failure the interval doubles (up to 10 minutes), so an outage is
-   not hammered
-6. **Startup stagger** — initial fetches for several stops are spaced 1.5 seconds apart
-7. **Local re-rendering** — the one-second "in N minutes" countdown is computed from the local
-   clock and never touches the server
-8. **Honest User-Agent** — requests carry the module name and repository URL
+1. **更新間隔の下限クランプ** — `updateInterval` が 30 秒未満なら 30 秒に引き上げます（設定ミスで毎秒アクセスすることを防止）
+2. **プロセス全体のリクエスト直列化** — 同時アクセスを禁止し、どんな場合でもリクエスト間に最低 1.2 秒の間隔を空けます
+3. **取得結果の共有** — 同じ `stopCd:poleCd` を複数のモジュールインスタンスが参照していても、取得は 1 回だけ
+4. **条件付き GET** — `ETag` / `If-None-Match` を使い、更新がなければ `304` で本文を転送しません
+5. **指数バックオフ** — 取得失敗時は間隔を倍々にし（最大 10 分）、障害中に連打しません
+6. **起動時のスタガー** — 複数バス停の初回取得を 1.5 秒ずつずらします
+7. **画面の再描画はローカル計算** — 「あと N 分」の 1 秒更新はローカル時計で行い、サーバにはアクセスしません
+8. **正直な User-Agent** — モジュール名とリポジトリ URL を含む User-Agent を送信します
 
-`suspend()` / `resume()` are supported, so polling stops while the module is hidden.
+`suspend()` / `resume()` にも対応しているので、モジュールが非表示の間はポーリングを停止します。
 
-## Development
+## 開発
 
-### Tests
+### テスト
 
-Real fetched HTML is kept as fixtures, and the parser and display logic are verified against it.
+実際に取得した HTML をフィクスチャとして保存し、パーサと表示ロジックを検証しています。
 
 ```bash
 npm test
-# or individually
-node test/parser.test.js       # parser (49 tests)
-node test/route-mode.test.js   # route list mode (21 tests)
+# または個別に
+node test/parser.test.js       # パーサ (49 tests)
+node test/route-mode.test.js   # 系統リストモード (21 tests)
 ```
 
-Timezone independence:
+タイムゾーン非依存であることの確認:
 
 ```bash
 TZ=UTC node test/parser.test.js
@@ -225,46 +203,44 @@ TZ=Asia/Tokyo node test/parser.test.js
 TZ=America/New_York node test/parser.test.js
 ```
 
-### Preview without a browser install
+### ブラウザ不要のプレビュー
+
+MagicMirror を起動せずに表示を確認できる簡易サーバが付属しています。
 
 ```bash
-# live data
+# ライブデータで確認
 node tools/preview.js --port 3000 --stops 345:1
 
-# route list mode as well
+# 系統リストモードも一緒に確認
 node tools/preview.js --port 3000 --stops 51:3,51:7 --routes 52,50
 
-# saved HTML (offline)
+# 保存済み HTML（オフライン）で確認
 node tools/preview.js --port 3000 --fixture test/fixtures/running.html
 ```
 
-### File layout
+### ファイル構成
 
 ```
-MMM-ibako_busvision.js   frontend (display logic)
-node_helper.js           backend (polling / instance multiplexing)
-lib/parser.js            Bus-Vision HTML parser (pure functions, no dependencies)
-lib/fetcher.js           rate-limited fetch layer
-css/                     styles
+MMM-ibako_busvision.js   フロントエンド（表示ロジック）
+node_helper.js           バックエンド（ポーリング / インスタンス多重化）
+lib/parser.js            Bus-Vision HTML パーサ（依存なしの純粋関数）
+lib/fetcher.js           レート制限付き取得レイヤ
+css/                     スタイル
 translations/            ja / en
-test/                    tests and real HTML fixtures
-tools/find-stop.js       stop code search CLI
-tools/preview.js         preview server that needs no browser install
+test/                    テストと実 HTML フィクスチャ
+tools/find-stop.js       バス停コード検索 CLI
+tools/preview.js         ブラウザ不要のプレビューサーバ
 ```
 
-## Known limitations
+## 既知の制限
 
-- Bus-Vision's HTML is generated by Teeda and contains duplicate `id` attributes (invalid HTML),
-  so a dedicated extraction routine is used instead of a DOM parser. A site redesign can break
-  it.
-- A bus that has not departed has no predicted time, so its remaining minutes come from the
-  timetable.
-- Departures whose route number is blank on the site (shown as `?`) are not matched by `routes`.
-- Times after midnight (`24:30` and similar) are treated as `00:30` the next day.
+- Bus-Vision の HTML は Teeda 製で `id` が重複している（HTML としては不正）ため、DOM パーサではなく専用の抽出ロジックを使っています。サイト改修で壊れる可能性があります。
+- 発車前の便は予測時刻が存在しないため、残り時間は時刻表ベースになります。
+- 系統番号がサイト側で空欄の便（`?` 表示）は `routes` による絞り込みの対象外になります。
+- 深夜 24 時以降の表記（`24:30` など）は翌日 `00:30` として扱います。
 
-## License
+## ライセンス
 
-MIT — see [LICENSE](LICENSE).
+MIT — [LICENSE](LICENSE) を参照
 
-This module is **not** an official product of Ibaraki Kotsu Co., Ltd. For the content of the
-approach information, the display on Bus-Vision is authoritative.
+本モジュールは茨城交通株式会社の公式製品ではありません。バス接近情報の内容については Bus-Vision の表示を正としてご利用ください。
