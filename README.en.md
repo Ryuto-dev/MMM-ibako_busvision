@@ -1,5 +1,7 @@
 # MMM-ibako_busvision
 
+[日本語](README.md) | English
+
 A [MagicMirror²](https://magicmirror.builders/) module that reads **bus approach information**
 from Ibaraki Kotsu's [Bus-Vision](https://mc.bus-vision.jp/ibako/view/searchStop.html) and shows
 how many minutes until the next bus.
@@ -8,8 +10,6 @@ how many minutes until the next bus.
 
 *Left: `mode: "stop"` (approach information per bus stop) / right: `mode: "route"` (only
 routes 52 and 50 passing Mito Station, merged into one list in time order)*
-
-日本語のドキュメントは [README.ja.md](README.ja.md) を参照してください。
 
 ---
 
