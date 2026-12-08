@@ -1,6 +1,6 @@
 # MMM-ibako_busvision
 
-[English](README.md) | 日本語
+日本語 | [English](README.en.md)
 
 茨城交通の [Bus-Vision](https://mc.bus-vision.jp/ibako/view/searchStop.html) から**バス接近情報**を取得して、MagicMirror² に「次のバスが何分後に来るか」を表示するモジュールです。
 
